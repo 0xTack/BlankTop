@@ -40,7 +40,7 @@ let enStrings: [String: String] = [
     "60 秒": "60s",
     "开机自启": "Launch at Login",
     "辅助功能权限…": "Accessibility Permission…",
-    "👏  有你真好": "👏  You are the best",
+    "有你真好  👏": "You are the best  👏",
     "有你真好": "So glad to have you",
     "你真好看": "You look great",
     "今天的你，比昨天更好看": "You look even better today than yesterday",
@@ -60,7 +60,7 @@ let enStrings: [String: String] = [
     "你这么好看，在犹豫什么": "You look so great. What are you waiting for?",
     "退出 BlankTop": "Quit BlankTop",
     "语言": "Language",
-    "检查更新…": "Check for Updates…",
+    "检查更新": "Check for Updates",
     "打开日志": "Open Log",
     "白名单过渡（不重建菜单栏）": "Allowlist transition (no rebuild)",
     "释放限制（整栏重建）": "Release assertion (full rebuild)",
@@ -1076,16 +1076,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         languageItem.submenu = languageMenu
         menu.addItem(languageItem)
 
-        let donate = NSMenuItem(title: t("👏  有你真好"),
-                                action: #selector(menuDonate),
-                                keyEquivalent: "")
-        donate.target = self
-        donate.representedObject = "close"
-        menu.addItem(donate)
-
         menu.addItem(.separator())
 
-        let checkUpdates = NSMenuItem(title: t("检查更新…"),
+        let checkUpdates = NSMenuItem(title: t("检查更新"),
                                       action: #selector(menuCheckForUpdates),
                                       keyEquivalent: "")
         checkUpdates.target = self
@@ -1098,6 +1091,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         openLog.target = self
         openLog.representedObject = "close"
         menu.addItem(openLog)
+
+        let donate = NSMenuItem(title: t("有你真好  👏"),
+                                action: #selector(menuDonate),
+                                keyEquivalent: "")
+        donate.target = self
+        donate.representedObject = "close"
+        menu.addItem(donate)
 
         menu.addItem(.separator())
 
@@ -2057,10 +2057,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         MenuBarInventory.snapshot { [weak self] items in
             guard let self else { return }
 
-            let hidden = Set(items.filter { $0.frame.midX < arrowFrame.midX }.compactMap { $0.bundleIdentifier })
-            let all = Set(items.compactMap { $0.bundleIdentifier })
+            let (hidden, visible) = self.split(items, arrowMidX: arrowFrame.midX)
             self.hiddenBundles = Array(hidden)
-            self.visibleBundles = Array(all.subtracting(hidden))
+            self.visibleBundles = Array(visible)
             self.hasScan = true
             self.scannedPIDs = Set(items.map { $0.pid })
             btLog("BlankTop: scan \(items.count) items in \(Int(Date().timeIntervalSince(started) * 1000))ms")
@@ -2073,7 +2072,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             }
             // 系统白名单只认 /Applications 下的 App：可见区里若有别处的 App，
             // 折叠时它仍会被藏起来，这里提前告警。
-            let outside = Array(all.subtracting(hidden))
+            let outside = visible
                 .filter { !$0.hasPrefix("com.apple.") && self.isOutsideApplications($0) }
             if !outside.isEmpty {
                 btLog("BlankTop: 这些 App 不在 /Applications，折叠时可能被误藏：\(outside.sorted())")
@@ -2107,9 +2106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             guard let arrowFrame = self.statusItem.button?.window?.frame else { return }
             MenuBarInventory.snapshot { [weak self] items in
                 guard let self, self.isCollapsed, self.assertion != nil, !self.isBusy else { return }
-                let hidden = Set(items.filter { $0.frame.midX < arrowFrame.midX }.compactMap { $0.bundleIdentifier })
-                let all = Set(items.compactMap { $0.bundleIdentifier })
-                let expectedVisible = all.subtracting(hidden)
+                let (hidden, expectedVisible) = self.split(items, arrowMidX: arrowFrame.midX)
                 guard expectedVisible != Set(self.visibleBundles) else { return }
                 btLog("BlankTop: 分区自检修正 visible \(self.visibleBundles.count) → \(expectedVisible.count)")
                 self.hiddenBundles = Array(hidden)
@@ -2123,6 +2120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     private func expand() {
+        rightSeen.removeAll()
         if isCollapsed { playSound(collapsing: false); playHaptic() }
         isBusy = true
 
@@ -2233,15 +2231,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         MenuBarInventory.snapshot { [weak self] items in
             guard let self else { return }
             self.isBusy = false
-            let hidden = Set(items.filter { $0.frame.midX < arrowFrame.midX }.compactMap { $0.bundleIdentifier })
-            let all = Set(items.compactMap { $0.bundleIdentifier })
+            let (hidden, visible) = self.split(items, arrowMidX: arrowFrame.midX)
             self.hiddenBundles = Array(hidden)
-            self.visibleBundles = Array(all.subtracting(hidden))
+            self.visibleBundles = Array(visible)
             self.hasScan = true
             if force {
                 btLog("BlankTop: rescan -> visible \(self.visibleBundles.sorted()), hidden \(self.hiddenBundles.sorted())")
             }
         }
+    }
+
+    /// 折叠期间「在右边出现过」的 App。白名单是按 App 给的，一个 App 藏一个图标会全藏；
+    /// 而且折叠后左边图标的位置会变旧，重扫时容易把原本在右边的 App 误判成左边。
+    /// 所以只要本轮在右边出现过，就一律保留，直到展开（用户重新摆放）再清空。
+    private var rightSeen: Set<String> = []
+
+    /// 按开关位置分左右，返回要藏的 App 和要留的 App。
+    private func split(_ items: [MenuBarItem], arrowMidX: CGFloat) -> (hidden: Set<String>, visible: Set<String>) {
+        var left: Set<String> = []
+        var right: Set<String> = []
+        for item in items {
+            guard let bundle = item.bundleIdentifier else { continue }
+            if item.frame.midX < arrowMidX {
+                left.insert(bundle)
+            } else {
+                right.insert(bundle)
+            }
+        }
+        rightSeen.formUnion(right)
+        let hidden = left.subtracting(rightSeen)
+        return (hidden, left.union(right).subtracting(hidden))
     }
 
     private func activate(allowed bundles: [String], completion: @escaping (Bool) -> Void) {

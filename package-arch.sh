@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="1.2.0"
+VERSION="1.2.1"
 DIST="dist"
 mkdir -p "$DIST"
 
@@ -72,7 +72,8 @@ build_arch() {
 }
 
 build_arch arm64 "arm64"
-build_arch x86_64 "intel"
+# Intel 版不再发布：需要时把下面一行取消注释
+# build_arch x86_64 "intel"
 
 echo "==> 完成"
 ls -lh "$DIST" | tail -6
