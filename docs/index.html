@@ -352,7 +352,11 @@
   <section class="ending">
     <div>
       <h2>眼不见心不烦。</h2>
-      <p>下载后拖进「应用程序」即可。第一次折叠需要给辅助功能权限。</p>
+      <p>下载后拖进「应用程序」即可，也可以一行命令安装（不会触发 Gatekeeper 拦截）。第一次折叠需要给辅助功能权限。</p>
+      <div style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <code style="font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:10px 13px;color:#efeae0;overflow-wrap:anywhere">curl -fsSL https://0xtack.github.io/BlankTop/install.sh | sh</code>
+        <button type="button" onclick="navigator.clipboard.writeText('curl -fsSL https://0xtack.github.io/BlankTop/install.sh | sh');this.textContent='已复制';setTimeout(()=>{this.textContent='复制命令'},1500)" style="font:inherit;font-size:12.5px;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#efeae0;cursor:pointer">复制命令</button>
+      </div>
       <div class="keys"><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd><span style="font-size:12px;color:#8f8b82;margin-left:6px">收 / 开</span></div>
     </div>
     <a class="btn primary light" href="https://github.com/0xTack/BlankTop/releases/latest">下载 BlankTop</a>
@@ -369,7 +373,7 @@
 
   <footer>
     <span>BlankTop · 留白 1.2.1</span>
-    <span>macOS 13+ · 本地签名 · 无遥测 · <a href="release-1.2.1.html" style="color:inherit">更新说明</a></span>
+    <span>macOS 27+ · 本地签名 · 无遥测 · <a href="release-1.2.1.html" style="color:inherit">更新说明</a></span>
   </footer>
 </div>
 
